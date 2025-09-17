@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Team Desk Bingo (Round-Based)</title>
+    <style>
+        :root {
+            --bg-color: #f0f4f8;
+            --card-bg-color: #fff;
+            --text-color: #333;
+            --selected-bg: #81c784;
+            --selected-text: #fff;
+            --hover-bg: #e0e6ef;
+            --border-color: #ccc;
+            --accent-color: #4CAF50;
+            --button-hover: #45a049;
+            --shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            --locked-bg: #4caf50;
+            --locked-text: #fff;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+            line-height: 1.5;
+            flex-direction: column; /* Allows vertical stacking of content */
+        }
+
+        .container {
+            width: 100%;
+            max-width: 700px;
+            text-align: center;
+            background-color: var(--card-bg-color);
+            padding: 2rem;
+            border-radius: 12px;
+            box-shadow: var(--shadow);
+        }
+
+        h1 {
+            color: var(--accent-color);
+            margin-bottom: 0.5rem;
+            font-size: 2rem;
+        }
+
+        .subtitle {
+            font-size: 0.9rem;
+            color: #777;
+            margin-bottom: 1.5rem;
+        }
+        
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 1.5rem;
+        }
+        
+        #line-counter {
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: var(--accent-color);
+            margin-bottom: 1rem;
+        }
+
+        .bingo-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 10px;
+            margin-bottom: 1.5rem;
+        }
+
+        .bingo-cell {
+            position: relative;
+            background-color: var(--hover-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            aspect-ratio: 1 / 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 10px;
+            text-align: center;
+            cursor: pointer;
+            user-select: none;
+            transition: background-color 0.2s, transform 0.1s;
+            font-size: clamp(0.7rem, 2vw, 1rem);
+            font-weight: 500;
+        }
+
+        .bingo-cell:hover:not(.locked) {
+            background-color: #d1d9e2;
+        }
+
+        .bingo-cell:focus {
+            outline: 2px solid var(--accent-color);
+            outline-offset: 2px;
+        }
+
+        .bingo-cell.selected {
+            background-color: var(--selected-bg);
+            color: var(--selected-text);
+            border-color: var(--selected-bg);
+        }
+        
+        .bingo-cell.locked {
+            background-color: var(--locked-bg);
+            color: var(--locked-text);
+            border-color: var(--locked-bg);
+            cursor: default;
+            transform: scale(0.98);
+        }
+        
+        .bingo-cell.locked:hover {
+            background-color: var(--locked-bg);
+        }
+
+        .controls button, .copy-btn {
+            background-color: var(--accent-color);
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1rem;
+            transition: background-color 0.2s;
+            flex-grow: 1;
+            min-width: 120px;
+        }
+        
+        .controls button:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+        }
+
+        .controls button:hover:not(:disabled), .copy-btn:hover {
+            background-color: var(--button-hover);
+        }
+
+        .controls button:focus, .copy-btn:focus {
+            outline: 2px solid var(--accent-color);
+            outline-offset: 2px;
+        }
+        
+        .data-url-section {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-top: 2rem;
+            text-align: left;
+        }
+
+        #data-url {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            background-color: var(--hover-bg);
+            font-family: monospace;
+            font-size: 0.8rem;
+            overflow-x: auto;
+            white-space: nowrap;
+        }
+
+        .copy-btn {
+            align-self: flex-end;
+            margin-top: -10px;
+        }
+        
+        footer {
+            margin-top: 2rem;
+            font-size: 0.8rem;
+            color: #aaa;
+            text-align: center;
+        }
+        
+        footer a {
+            color: #777;
+            text-decoration: none;
+        }
+        
+        footer a:hover {
+            text-decoration: underline;
+        }
+
+        /* Toast Message */
+        .toast {
+            visibility: hidden;
+            min-width: 250px;
+            background-color: #333;
+            color: #fff;
+            text-align: center;
+            border-radius: 8px;
+            padding: 16px;
+            position: fixed;
+            z-index: 1;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 1rem;
+            opacity: 0;
+            transition: opacity 0.5s ease-in-out;
+        }
+
+        .toast.show {
+            visibility: visible;
+            opacity: 1;
+        }
+
+        /* Responsive adjustments */
+        @media (max-width: 500px) {
+            .container {
+                padding: 1.5rem;
+            }
+
+            .controls {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Team Desk Bingo</h1>
+        <p class="subtitle">Select one item per round and lock it in.</p>
+        <div class="controls">
+            <button id="new-card-btn">New card</button>
+            <button id="lock-selection-btn">Lock in selection</button>
+            <button id="print-btn">Print</button>
+        </div>
+        <div id="line-counter">Lines completed: 0</div>
+        <div class="bingo-grid" id="bingo-grid"></div>
+        <div class="data-url-section">
+            <label for="data-url">Shareable Link (Data URL):</label>
+            <input type="text" id="data-url" readonly>
+            <button id="copy-btn" class="copy-btn">Copy</button>
+        </div>
+    </div>
+    <div id="toast" class="toast"></div>
+    <footer>
+        <p>Created by <a href="https://github.com/Henri94" target="_blank">Henri94</a></p>
+    </footer>
+
+    <script>
+        // Updated array of 25 unique items
+        const ITEMS25 = [
+            "Sticky notes with visible scribbles", "Headphones or earbuds left on desk", "Notebook with handwritten notes",
+            "Pen/Pencil holder", "Desk lamp switched on", "Phone charger plugged in",
+            "Gaming controller or console on desk", "Figurine, toy, or personal decoration", "Blanket, hoodie, or scarf on chair",
+            "Calculator or extra keyboard", "Printed calendar or wall calendar", "External webcam",
+            "Stress ball, fidget toy, or squeeze object", "Desk/Mouse Pad or Mat", "Travel souvenir or postcard",
+            "Candle, lit or unlit", "Office swag (branded pen, mug, notepad)", "Standing desk, or desk with raise option",
+            "Item held with clip or elastic band", "Seasonal decoration", "Personal device (non-phone), with a screen",
+            "Plant, real or fake", "Cables visibly tangled or messy", "Clock on desk, digital or analog",
+            "COVID relic (mask, sanitizer, test kit, etc.)"
+        ];
+
+        let currentBoard = [];
+        let selectedCell = null;
+        let lockedCells = new Set();
+        let linesCompleted = 0;
+
+        const bingoGrid = document.getElementById('bingo-grid');
+        const lineCounter = document.getElementById('line-counter');
+        const newCardBtn = document.getElementById('new-card-btn');
+        const lockSelectionBtn = document.getElementById('lock-selection-btn');
+        const printBtn = document.getElementById('print-btn');
+        const copyBtn = document.getElementById('copy-btn');
+        const dataUrlInput = document.getElementById('data-url');
+        const toast = document.getElementById('toast');
+
+        function shuffle(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+        }
+
+        function createNewCard() {
+            currentBoard = [...ITEMS25];
+            shuffle(currentBoard);
+            
+            bingoGrid.innerHTML = '';
+            selectedCell = null;
+            lockedCells.clear();
+            linesCompleted = 0;
+            updateLineCounter();
+            lockSelectionBtn.disabled = true;
+
+            for (let i = 0; i < 25; i++) {
+                const cell = document.createElement('button');
+                cell.className = 'bingo-cell';
+                cell.textContent = currentBoard[i];
+                cell.setAttribute('role', 'button');
+                cell.dataset.index = i;
+                cell.disabled = false;
+                bingoGrid.appendChild(cell);
+            }
+        }
+
+        function selectCell(cell) {
+            if (selectedCell) {
+                selectedCell.classList.remove('selected');
+                selectedCell.setAttribute('aria-pressed', 'false');
+            }
+            
+            selectedCell = cell;
+            selectedCell.classList.add('selected');
+            selectedCell.setAttribute('aria-pressed', 'true');
+            lockSelectionBtn.disabled = false;
+        }
+        
+        function lockSelection() {
+            if (!selectedCell) return;
+            
+            const index = selectedCell.dataset.index;
+            lockedCells.add(Number(index));
+            
+            selectedCell.classList.remove('selected');
+            selectedCell.classList.add('locked');
+            selectedCell.setAttribute('aria-pressed', 'true');
+            selectedCell.disabled = true;
+            
+            selectedCell = null;
+            lockSelectionBtn.disabled = true;
+            
+            checkBingo();
+        }
+
+        function checkBingo() {
+            const board = Array.from(bingoGrid.children);
+            const selections = lockedCells;
+            let currentLines = 0;
+
+            for (let i = 0; i < 5; i++) {
+                const start = i * 5;
+                if ([0, 1, 2, 3, 4].every(j => selections.has(start + j))) {
+                    currentLines++;
+                }
+            }
+
+            for (let i = 0; i < 5; i++) {
+                if ([0, 1, 2, 3, 4].every(j => selections.has(i + j * 5))) {
+                    currentLines++;
+                }
+            }
+
+            if ([0, 6, 12, 18, 24].every(i => selections.has(i))) {
+                currentLines++;
+            }
+            if ([4, 8, 12, 16, 20].every(i => selections.has(i))) {
+                currentLines++;
+            }
+
+            if (currentLines > linesCompleted) {
+                const newLinesCount = currentLines - linesCompleted;
+                const message = `BINGO! You've completed ${newLinesCount} new line${newLinesCount > 1 ? 's' : ''}!`;
+                showToast(message);
+            }
+
+            linesCompleted = currentLines;
+            updateLineCounter();
+        }
+
+        function updateLineCounter() {
+            lineCounter.textContent = `Lines completed: ${linesCompleted}`;
+        }
+
+        function showToast(message) {
+            toast.textContent = message;
+            toast.classList.add('show');
+            setTimeout(() => {
+                toast.classList.remove('show');
+            }, 3000);
+        }
+
+        function generateDataUrl() {
+            const htmlContent = document.documentElement.outerHTML;
+            const dataUrl = 'data:text/html;charset=utf-8;base64,' + btoa(htmlContent);
+            dataUrlInput.value = dataUrl;
+        }
+
+        bingoGrid.addEventListener('click', (event) => {
+            const cell = event.target;
+            if (cell.classList.contains('bingo-cell') && !cell.classList.contains('locked')) {
+                selectCell(cell);
+            }
+        });
+        
+        bingoGrid.addEventListener('keydown', (event) => {
+            const cell = event.target;
+            if ((event.key === 'Enter' || event.key === ' ') && !cell.classList.contains('locked')) {
+                event.preventDefault();
+                selectCell(cell);
+            }
+        });
+
+        newCardBtn.addEventListener('click', () => {
+            createNewCard();
+            showToast("New card generated!");
+        });
+
+        lockSelectionBtn.addEventListener('click', lockSelection);
+
+        printBtn.addEventListener('click', () => {
+            window.print();
+        });
+
+        copyBtn.addEventListener('click', () => {
+            dataUrlInput.select();
+            document.execCommand('copy');
+            showToast("Link copied to clipboard!");
+        });
+
+        document.addEventListener('DOMContentLoaded', () => {
+            createNewCard();
+            generateDataUrl();
+        });
+    </script>
+</body>
+</html>
